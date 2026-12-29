@@ -61,15 +61,24 @@ def reconcile(files, p):
         check(ext == ".xlsx" or p["sheet"][i] == 0, "У CSV нет листов")
         headers, rows = parse(data, ext, p["sheet"][i], encoding=p["encoding"][i])
         rename = p["rename"] if i else {}
-        check(set(rename) <= set(headers), "Нет переименуемой колонки")
-        mapped = [rename.get(c,c) for c in headers]
-        check(len(set(mapped)) == len(mapped), "Конфликт имён после переименования")
-        seen.update(mapped)
-        keep = [(c,d) for c,d in zip(headers,mapped) if d not in p["ignore"]]
+        keep = projection(headers, rename, p, seen)
         if rename or p["ignore"]:
             rows = [{d:r[c] for c,d in keep} for r in rows]
         tables.append(([d for _,d in keep],rows))
+    return reconcile_tables(tables, p, seen)
+
+
+def projection(headers, rename, p, seen):
+    check(set(rename) <= set(headers), "Нет переименуемой колонки")
+    mapped = [rename.get(c,c) for c in headers]
+    check(len(set(mapped)) == len(mapped), "Конфликт имён после переименования")
+    seen.update(mapped)
+    keep = [(c,d) for c,d in zip(headers,mapped) if d not in p["ignore"]]
+    return keep
+
+
+def reconcile_tables(tables, p, seen, **options):
     check(set(p["ignore"]) <= seen, "Неизвестное исключение")
     check(set(p["formats"]) <= set(tables[0][0]) & set(tables[1][0]), "Поле профиля отсутствует")
     modes = [{k:v[i] for k,v in p["formats"].items()} for i in range(2)]
-    return compare(*tables,p["keys"],"0",p["cell"],modes,p["sum"])
+    return compare(*tables,p["keys"],"0",p["cell"],modes,p["sum"], **options)

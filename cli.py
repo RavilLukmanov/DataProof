@@ -18,14 +18,20 @@ def read(path, limit):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", choices=("reference", "duckdb"), default="reference")
     for arg in ("before","after","profile","output"):
         parser.add_argument(arg, type=Path)
     args = parser.parse_args(argv)
     try:
         p = load_profile(read(args.profile,65536))
-        files = [(read(f,LIMIT),f.suffix.lower()) for f in (args.before,args.after)]
-        rows = reconcile(files,p)
-        raw = audit_zip(files,p,rows)
+        if args.engine == "duckdb":
+            from large_csv import reconcile_csv
+            rows, hashes = reconcile_csv((args.before, args.after), p)
+            raw = audit_zip(None, p, rows, hashes=hashes)
+        else:
+            files = [(read(f,LIMIT),f.suffix.lower()) for f in (args.before,args.after)]
+            rows = reconcile(files,p)
+            raw = audit_zip(files,p,rows)
         with args.output.open("xb") as f:
             f.write(raw)
         return int(any(r[0] not in ("Строки","Σ OK") for r in rows))

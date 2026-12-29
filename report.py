@@ -35,12 +35,14 @@ def export(rows, compact=False, profile=None):
 
 
 
-def audit_zip(files, profile, rows, portable=True):
+def audit_zip(files, profile, rows, portable=True, *, hashes=None):
+    if hashes is None:
+        hashes = [hashlib.sha256(d).hexdigest() for d, _ in files]
     p = profile
     settings = json.dumps({"cell":p["cell"], "sum":p["sum"], "encoding":p["encoding"]},
                           ensure_ascii=False, sort_keys=True)
     meta = [("Версия","Ключ","Допуск","SHA256 до","SHA256 после"),
-            ("DataProof",", ".join(p["keys"]),settings,*[hashlib.sha256(d).hexdigest() for d,_ in files]),
+            ("DataProof",", ".join(p["keys"]),settings,*hashes),
             ("Лист №","","",*[str(i+1) for i in p["sheet"]])]
     meta.extend(("Формат","",c,*pair) for c,pair in sorted(p["formats"].items()))
     meta.append(("NULL",r"\N","Пусто","⟨пусто⟩",""))

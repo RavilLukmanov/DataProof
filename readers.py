@@ -114,11 +114,16 @@ def parse(data, ext, index=0, names=False, encoding="utf-8-sig"):
         raise InputError("Ошибка структуры CSV или XLSX") from exc
 
 
-def validate(rows, excel=False):
-    h = [x.strip() for x in next(rows)]
+def headers(row):
+    h = [x.strip() for x in row]
     check(0 < len(h) <= 64 and all(h) and len(set(h)) == len(h)
           and all(len(x)<=100 and "," not in x and "\0" not in x for x in h),
           "Проверьте заголовки (уникальные, без запятых, до 64 полей)")
+    return h
+
+
+def validate(rows, excel=False):
+    h = headers(next(rows))
     result = []
     for row in rows:
         if excel:

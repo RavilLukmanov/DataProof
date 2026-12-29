@@ -36,7 +36,18 @@ class Evidence(list):
         self.deltas = []
 
 
-def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
+def reference_groups(ra, rb, keys):
+    def group(rows):
+        d = defaultdict(list)
+        for i,r in enumerate(rows,2):
+            d[tuple(r[k] for k in keys)].append((i,r))
+        return d
+    left,right = group(ra),group(rb)
+    for k in sorted(left.keys()|right.keys()):
+        yield k, left[k], right[k]
+
+
+def compare(a, b, keys, tol, controls=None, modes=None, totals=None, *, groups=reference_groups):
     getcontext().prec = 50
     tol = tolerance(tol)
     if controls is not None:
@@ -111,24 +122,17 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
         if c not in keys and (controls is None or c in controls) and u is not None and v is not None:
             add("Σ Δ" if abs(u-v)>(limit(c) if totals is None else Decimal(totals[c])) else "Σ OK","",c,u,v)
             out.deltas.append((c,"Σ",v-u))
-    def group(rows):
-        d = defaultdict(list)
-        for i,r in enumerate(rows,2):
-            d[tuple(r[k] for k in keys)].append((i,r))
-        return d
-    left,right = group(ra),group(rb)
-    for k in sorted(left.keys()|right.keys()):
-        l,r = left[k],right[k]
+    for k, left_rows, right_rows in groups(ra, rb, keys):
         label = json.dumps(k,ensure_ascii=False)
-        if max(len(l),len(r))>1 or not all(s.strip() and s!=NULL for s in k):
-            add("Неоднозначно",label,"№ записей",[i for i,_ in l],[i for i,_ in r])
-        elif not l or not r:
-            add("Удалено" if l else "Добавлено",label,"",
-                json.dumps(l[0][1],ensure_ascii=False) if l else "",
-                json.dumps(r[0][1],ensure_ascii=False) if r else "")
+        if max(len(left_rows),len(right_rows))>1 or not all(s.strip() and s!=NULL for s in k):
+            add("Неоднозначно",label,"№ записей",[i for i,_ in left_rows],[i for i,_ in right_rows])
+        elif not left_rows or not right_rows:
+            add("Удалено" if left_rows else "Добавлено",label,"",
+                json.dumps(left_rows[0][1],ensure_ascii=False) if left_rows else "",
+                json.dumps(right_rows[0][1],ensure_ascii=False) if right_rows else "")
         else:
             for c in cols:
-                x,y = l[0][1][c],r[0][1][c]
+                x,y = left_rows[0][1][c],right_rows[0][1][c]
                 try:
                     a1,b1=(x,y) if modes is None else (convert(x,mode(c,0)),convert(y,mode(c,1)))
                 except ValueError:
