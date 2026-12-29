@@ -137,6 +137,8 @@ def sorted_groups(left, right, keys):
 
 def reconcile_csv(paths, profile):
     validate(profile)
+    check(all(not str(p).startswith(("//", "\\\\")) for p in paths),
+          "Сетевые пути не поддерживаются")
     check(len(paths) == 2 and all(p.suffix.lower() == ".csv" and p.is_file() for p in paths),
           "DuckDB принимает только два локальных CSV")
     check(profile["sheet"] == [0, 0], "У CSV нет листов")

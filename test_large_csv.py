@@ -83,7 +83,12 @@ class EngineTests(unittest.TestCase):
         for path in self.paths:
             with path.open("w", encoding="utf-8", newline="") as f:
                 f.write("id;amount;day;note\n")
-                for i in range(60000):
+                for i in range(50000):
+                    f.write(f"{i};12,34;29.02.2024;synthetic\n")
+        self.assert_parity()
+        for path in self.paths:
+            with path.open("a", encoding="utf-8", newline="") as f:
+                for i in range(50000,60000):
                     f.write(f"{i};12,34;29.02.2024;synthetic\n")
         args = ["--engine","duckdb", *map(str, self.paths), str(self.settings), str(self.output)]
         self.assertEqual(main(args), 0)
