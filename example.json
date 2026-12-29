@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "keys": ["id"],
+  "formats": {"amount": ["ru", "ru"], "day": ["dmy", "dmy"]},
+  "cell": {"amount": "0.01"},
+  "sum": {"amount": "0"},
+  "ignore": ["note"],
+  "rename": {},
+  "encoding": ["utf-8-sig", "utf-8-sig"],
+  "sheet": [0, 0]
+}

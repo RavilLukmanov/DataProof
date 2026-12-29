@@ -13,7 +13,7 @@ function clearPreview(){
   panel.hidden=true
   for(const id of ['samples','fields','message']) get(id).replaceChildren()
 }
-for(const file of form.querySelectorAll('[type=file]')) file.onchange=()=>{
+for(const file of form.querySelectorAll('[type=file],select[name^=enc]')) file.onchange=()=>{
   clearPreview()
   get('sheets').replaceChildren()
 }
@@ -71,17 +71,18 @@ async function preview(names){
       const key=input('key','checkbox',c)
       const control=input('control','checkbox',c)
       const tol=input('tol_'+c,'text','0')
+      const sum=input('sum_'+c,'text','0')
       function refresh(){
         formats.forEach(el=>el.disabled=key.checked)
         control.disabled=key.checked || !formats.every(el=>['dot','comma','ru','eu','us'].includes(el.value))
         if(control.disabled) control.checked=false
-        tol.disabled=!control.checked
+        sum.disabled=tol.disabled=!control.checked
       }
       for(const el of [...formats,key,control]) el.onchange=refresh
       refresh()
     }
-    panel.hidden=!get('fields').children.length
-    if(panel.hidden) get('message').textContent='Нет общих полей'
+    panel.hidden=false
+    if(!get('fields').children.length) get('message').textContent='Нет общих полей. Используйте профиль с переименованием.'
   }catch(err){
     if(current===revision) get('message').textContent=err.message
   }
@@ -136,7 +137,7 @@ async function requestReport(url,body){
     if(current!==revision) return
     const results=new DOMParser().parseFromString(html,'text/html').getElementById('results')
     if(!results) throw Error('Нет результатов')
-    if(body) resetView()
+    if(body?.has('demo')) resetView()
     get('results')?.remove()
     get('message').textContent=''
     document.body.append(results)
@@ -147,7 +148,7 @@ async function requestReport(url,body){
 }
 form.onsubmit=e=>{
   e.preventDefault()
-  if(e.submitter?.id==='run' && !form.querySelector('[name=key]:checked')){
+  if(e.submitter?.id==='run' && !form.elements.profile.value && !form.querySelector('[name=key]:checked')){
     get('message').textContent='Выберите ключ'
     return
   }
@@ -169,3 +170,10 @@ document.addEventListener('click',e=>{
   e.preventDefault()
   requestReport(link.href)
 })
+
+function invalidate(){
+  revision++
+  get('results')?.remove()
+}
+form.addEventListener('input',invalidate)
+form.addEventListener('change',()=>get('results')?.remove())
