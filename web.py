@@ -1,15 +1,14 @@
-import hashlib
 import io
-import json
 import secrets
 from collections import Counter
 from pathlib import Path
 from flask import Flask, Request, request, render_template, send_file
 from werkzeug.serving import WSGIRequestHandler
-from formats import NULL
 from compare import compare
 from readers import LIMIT, parse, numeric
-from report import export
+from report import audit_zip
+from profiles import validate, load_profile, reconcile
+from readers import InputError
 
 class MemoryRequest(Request):
     def _get_file_stream(self, *args, **kwargs):
@@ -117,19 +116,25 @@ def home():
             controls = {c:request.form["tol_"+c] for c in request.form.getlist("control")}
         encodings=[request.form.get(f"enc{i}","utf-8-sig") for i in range(2)]
         totals={c:request.form.get("sum_"+c,v) for c,v in controls.items()}
-        tables=[parse(*f,i,encoding=e) for f,i,e in zip(files,indices,encodings)]
-        fields=sorted(set(tables[0][0]).intersection(tables[1][0])-set(keys))
-        modes=[{c:request.form.get(f"fmt{i}_"+c,"dot" if c in controls else "text")
-                for c in fields} for i in range(2)]
-        rows = compare(*tables,keys,"0",controls,modes,totals)
-        tol = json.dumps({"cell":controls,"sum":totals,"encoding":encodings},ensure_ascii=False,sort_keys=True)
-        meta = [("DataProof v5",", ".join(keys),tol,*[hashlib.sha256(d).hexdigest() for d,_ in files]),
-                ("Лист №","","",*[str(i+1) for i in indices])]
+        portable = True
+        if request.form.get("profile"):
+            profile = load_profile(request.form["profile"].encode())
+            rows = reconcile(files,profile)
+        else:
+            tables=[parse(*f,i,encoding=e) for f,i,e in zip(files,indices,encodings)]
+            fields=sorted(set(tables[0][0]).intersection(tables[1][0])-set(keys))
+            modes=[{c:request.form.get(f"fmt{i}_"+c,"dot" if c in controls else "text")
+                    for c in fields} for i in range(2)]
+            rows = compare(*tables,keys,"0",controls,modes,totals)
+            profile = dict(version=1, keys=keys, cell=controls, sum=totals, encoding=encodings,
+                           sheet=indices, formats={c:[m[c] for m in modes] for c in fields},
+                           ignore=[],rename={})
+            try:
+                validate(profile)
+            except InputError:
+                portable = False
         summary=Counter(x[0] for x in rows)
-        meta += [("Формат","",c,modes[0][c],modes[1][c]) for c in fields]
-        meta += [("NULL",NULL,"Пусто","⟨пусто⟩",""),*(("Итого",k,str(v),"","") for k,v in summary.items())]
-        raw=export([("Версия","Ключ","Допуск","SHA256 до","SHA256 после"),*meta,
-                    ("Проверка","Ключ","Поле","До","После"),*rows],compact=True)
+        raw=audit_zip(files,profile,rows,portable)
         token=secrets.token_urlsafe(32)
         latest.clear()
         latest[token]=(rows,summary,raw)

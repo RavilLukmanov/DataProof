@@ -28,7 +28,9 @@ class ExcelNumber(str):
             ctx.prec = 15
             number = Decimal(self)
             rounded = number if number == number.to_integral_value() else +number
-            value = format(rounded.normalize() if rounded != number.to_integral_value() else rounded.to_integral_value(), "f")
+            value = format(rounded, "f")
+            if "." in value:
+                value = value.rstrip("0").rstrip(".")
         if not numeric(value):
             raise InputError("Число XLSX превышает точность")
         return value

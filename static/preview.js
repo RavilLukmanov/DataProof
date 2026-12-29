@@ -81,8 +81,8 @@ async function preview(names){
       for(const el of [...formats,key,control]) el.onchange=refresh
       refresh()
     }
-    panel.hidden=!get('fields').children.length
-    if(panel.hidden) get('message').textContent='Нет общих полей'
+    panel.hidden=false
+    if(!get('fields').children.length) get('message').textContent='Нет общих полей. Используйте профиль с переименованием.'
   }catch(err){
     if(current===revision) get('message').textContent=err.message
   }
@@ -148,7 +148,7 @@ async function requestReport(url,body){
 }
 form.onsubmit=e=>{
   e.preventDefault()
-  if(e.submitter?.id==='run' && !form.querySelector('[name=key]:checked')){
+  if(e.submitter?.id==='run' && !form.elements.profile.value && !form.querySelector('[name=key]:checked')){
     get('message').textContent='Выберите ключ'
     return
   }

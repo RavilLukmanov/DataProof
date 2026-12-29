@@ -41,6 +41,7 @@ with sync_playwright() as p:
     with page.expect_download() as event:
         page.click("a[download]")
     with zipfile.ZipFile(event.value.path()) as archive:
+        profile=archive.read("profile.json").decode()
         rows=list(csv.reader(io.StringIO(archive.read("audit.csv").decode("utf-8-sig"))))
     assert any(r[0]=="Формат" and r[3:]==["dot","comma"] for r in rows)
     assert len(rows[1][-1])==64 and any(r[0]=="Итого" for r in rows)
@@ -49,6 +50,11 @@ with sync_playwright() as p:
     assert any(r[-2:]==["safe","'=1+1"] for r in rows)
     assert {"Σ OK","Тип","Схема","Неоднозначно","Формат не распознан"} <= {r[0] for r in rows}
     assert not any(r[0]=="Изменено" and r[2] in ("day","amount") for r in rows)
+    page.locator("summary").click()
+    page.fill("[name=profile]",profile)
+    page.click("#run")
+    page.locator("#results").wait_for()
+    assert "Σ OK" in page.inner_text("#results")
     from pilot import source
     page.set_default_timeout(30000)
     page.goto("http://127.0.0.1:18768/")
@@ -69,7 +75,7 @@ with sync_playwright() as p:
     with page.expect_download() as event:
         page.click("a[download]")
     with zipfile.ZipFile(event.value.path()) as archive:
-        assert archive.namelist()==["audit.csv"]
+        assert archive.namelist()==["audit.csv","profile.json"]
         with archive.open("audit.csv") as f:
             counts=__import__("collections").Counter(r[0] for r in csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig")))
         assert counts["Изменено"]==100000 and counts["Σ Δ"]==1

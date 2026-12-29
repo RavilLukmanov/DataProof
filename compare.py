@@ -29,6 +29,13 @@ def classify(s):
     return "текст"
 
 
+class Evidence(list):
+    """Five-column legacy rows plus optional signed numeric differences."""
+    def __init__(self):
+        super().__init__()
+        self.deltas = []
+
+
 def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
     getcontext().prec = 50
     tol = tolerance(tol)
@@ -42,7 +49,7 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
     hb, rb = b
     check(keys and len(set(keys))==len(keys) and set(keys)<=set(ha)&set(hb),
           "Проверьте ключевые поля в обоих файлах")
-    out = []
+    out = Evidence()
     size = 0
     def add(kind, key="", field="", old="", new=""):
         nonlocal size
@@ -103,6 +110,7 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
             check(u is not None and v is not None, "Контроль требует чисел с обеих сторон")
         if c not in keys and (controls is None or c in controls) and u is not None and v is not None:
             add("Σ Δ" if abs(u-v)>(limit(c) if totals is None else Decimal(totals[c])) else "Σ OK","",c,u,v)
+            out.deltas.append((c,"Σ",v-u))
     def group(rows):
         d = defaultdict(list)
         for i,r in enumerate(rows,2):
@@ -129,6 +137,8 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
                 if a1!=b1 and not (mode(c,0)!="text" and numeric(a1) and numeric(b1)
                                    and abs(Decimal(a1)-Decimal(b1))<=limit(c)):
                     add("Изменено",label,c,x or "⟨пусто⟩",y or "⟨пусто⟩")
+                    if mode(c,0) != "text" and numeric(a1) and numeric(b1):
+                        out.deltas.append((c,label,Decimal(b1)-Decimal(a1)))
     return out
 
 
