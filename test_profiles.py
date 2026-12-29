@@ -1,3 +1,4 @@
+from contextlib import redirect_stderr
 import io
 import json
 import tempfile
@@ -50,6 +51,7 @@ class Profiles(unittest.TestCase):
             paths[2].write_text(json.dumps(self.profile))
             argv = list(map(str,paths))
             self.assertEqual(main(argv),1)
-            self.assertEqual(main(argv),2)
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main(argv),2)
             paths[1].write_bytes(self.files[1][0].replace(b"8,50",b"10,00"))
             self.assertEqual(main(argv[:3]+[str(Path(root)/"equal.zip")]),0)

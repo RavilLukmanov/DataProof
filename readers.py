@@ -132,5 +132,3 @@ def validate(rows, excel=False):
 
 def numeric(s):
     return bool(re.fullmatch(r"[+-]?(?:0|[1-9][0-9]{0,23})(?:\.[0-9]{1,16})?", s))
-
-

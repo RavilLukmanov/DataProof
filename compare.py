@@ -140,5 +140,3 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None):
                     if mode(c,0) != "text" and numeric(a1) and numeric(b1):
                         out.deltas.append((c,label,Decimal(b1)-Decimal(a1)))
     return out
-
-
