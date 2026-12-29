@@ -66,7 +66,7 @@ class EngineTests(unittest.TestCase):
                   "6;г;;01.03.2024;x;branch\n")
         self.paths[0].write_bytes((header + common + "7;д;0;;x;removed\n").encode("cp1251"))
         after = common.replace("90,01","90,03").replace(";\\N;01",";0;01").replace(
-            "6;г;;","6;г;0;").replace("=1+1","'; DROP TABLE entries --")
+            "6;г;;","6;г;0;").replace("=1+1", "\"'; DROP TABLE entries --\"")
         self.paths[1].write_bytes((header.replace("amount","new") + after +
                                   "8;ё;0;;x;added\n\n").encode("utf-8-sig"))
         self.assert_parity()
