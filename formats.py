@@ -1,3 +1,4 @@
+from readers import ExcelNumber
 import re
 from datetime import date
 
@@ -18,6 +19,8 @@ def convert(value, mode):
             raise ValueError
         fields=dict(zip(order,map(int,parts)))
         return date(*(fields[k] for k in "ymd")).isoformat()
+    if isinstance(value, ExcelNumber):
+        return value.measure()
     decimal, group = NUMBERS[mode]
     if group==" ":
         value=value.replace("\u00a0"," ").replace("\u202f"," ")

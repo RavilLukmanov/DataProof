@@ -10,18 +10,18 @@ button+button{background:#e2f4f0;color:#086958}table{width:100%;text-align:left;
 select{max-width:100%} article{overflow:auto} article table{min-width:730px}</style>
 <small>DATAPROOF　 /　 ЛОКАЛЬНАЯ ПРОВЕРКА</small>
 <h1>Сверка выгрузок</h1>
-CSV UTF-8 или XLSX · Выбор листов · CSV 6 МиБ / 50 000 строк · XLSX 2 МиБ / 15 000 строк
+CSV UTF-8 / Windows-1251 или XLSX · Выбор листов · CSV 6 МиБ / 50 000 строк · XLSX 2 МиБ / 15 000 строк
 <form method="post" enctype="multipart/form-data"><div>
-<label>До<input type=file name=before accept=".csv,.xlsx" required></label>
-<label>После<input type=file name=after accept=".csv,.xlsx" required></label>
+<label>До<input type=file name=before accept=".csv,.xlsx" required><select name="enc0"><option value="utf-8-sig">UTF-8 / BOM</option><option value="cp1251">Windows-1251</option></select></label>
+<label>После<input type=file name=after accept=".csv,.xlsx" required><select name="enc1"><option value="utf-8-sig">UTF-8 / BOM</option><option value="cp1251">Windows-1251</option></select></label>
 </div>
 <button type=button id=preview>Предпросмотр</button><button name=demo formnovalidate>Запустить демо</button>
 <p id=message role=status></p>
 <div id=sheets></div><div id=samples></div>
 <article hidden>
 <h3>Общие поля</h3>
-Ключ составляется из отмеченных полей. Контроль включает сумму и допуск для ячеек. Текст сравнивается буквально. Даты и числа задайте с обеих сторон. Ключи всегда текстовые. \N означает NULL. Допуск вводите через точку.
-<table><thead><tr><th>Поле<th>До<th>После<th>Ключ<th>Контроль Σ<th>Допуск</tr></thead><tbody id=fields></tbody></table>
+Ключ составляется из отмеченных полей. Контроль включает сумму и допуск для ячеек. Текст сравнивается буквально. Даты и числа задайте с обеих сторон. Ключи всегда текстовые. \N означает NULL. Допуски отдельно для ячеек и итогов. Точка или запятая без группировки. Числовые дроби XLSX округляются до 15 значащих цифр.
+<table><thead><tr><th>Поле<th>До<th>После<th>Ключ<th>Контроль Σ<th>Ячейка ±<th>Сумма ±</tr></thead><tbody id=fields></tbody></table>
 <button id=run>Сравнить</button></article></form>
 <button type=button id=clear>Очистить отчёт и файлы</button>
 <small>Очищает память приложения. Исходные файлы и скачанные копии остаются на диске.</small>
@@ -30,7 +30,7 @@ CSV UTF-8 или XLSX · Выбор листов · CSV 6 МиБ / 50 000 стр
 {% if report %}<section id="results" data-access="{{report}}"><h2>Результаты · {{count}}</h2>
 <h3>Строки до и после　{{source[3]}} → {{source[4]}}</h3>
 <p>Изменено ячеек <b>{{summary['Изменено']}}</b> · Добавлено строк <b>{{summary['Добавлено']}}</b> · Удалено строк <b>{{summary['Удалено']}}</b> · Неоднозначных ключей <b>{{summary['Неоднозначно']}}</b></p>
-<p>Суммы включают все строки. Неоднозначные ключи исключены из построчной сверки. Для них указаны номера записей с учётом заголовка.</p>
+<p>Изменения ячеек считаются только в однозначно совпавших строках. Суммы включают все строки. Неоднозначные ключи исключены из построчной сверки. Для них указаны номера записей с учётом заголовка.</p>
 <a download="dataproof.zip" href="/audit?zip=1">Скачать полный аудит · ZIP / CSV</a>
 <p>Доступен до следующей успешной сверки, очистки или остановки. На экране длинные значения сокращены до 300 символов.</p>
 <form action="/audit#results"><label>Проверка <select name=kind><option value="">Все</option>

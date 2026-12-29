@@ -1,0 +1,134 @@
+import csv
+import io
+import re
+import zipfile
+from datetime import datetime
+from decimal import Decimal, localcontext
+from defusedxml.ElementTree import iterparse
+import openpyxl
+
+LIMIT = 6 * 1024**2
+
+
+class InputError(ValueError):
+    """An actionable input validation failure."""
+
+
+class ExcelNumber(str):
+    """Preserve the literal for identifiers. Round only explicit measures."""
+    def __new__(cls, raw):
+        check(re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]{1,3})?", raw),
+              "Некорректное число XLSX")
+        number = Decimal(raw)
+        check(-16 <= number.adjusted() <= 23, "Число XLSX вне диапазона 1e-16…<1e24")
+        return super().__new__(cls, raw)
+
+    def measure(self):
+        with localcontext() as ctx:
+            ctx.prec = 15
+            number = Decimal(self)
+            rounded = number if number == number.to_integral_value() else +number
+            value = format(rounded.normalize() if rounded != number.to_integral_value() else rounded.to_integral_value(), "f")
+        if not numeric(value):
+            raise InputError("Число XLSX превышает точность")
+        return value
+
+
+def check(ok, msg):
+    if not ok:
+        raise InputError(msg)
+
+
+def exact_numbers(book, sheet):
+    # Read stored numeric literals before openpyxl rounds them to binary floats.
+    result = {}
+    with book._archive.open(sheet._worksheet_path) as stream:
+        for _, node in iterparse(stream):
+            if node.tag.endswith("}row"):
+                check(int(node.get("r","0"))<=15001,"Проверьте размер листа")
+                node.clear()
+            if node.tag.endswith("}c"):
+                check(re.fullmatch(r"(?:[A-Z]|A[A-Z]|B[A-L])[1-9][0-9]{0,4}",node.get("r","")),
+                      "Проверьте адрес ячейки")
+                if node.get("t","n") == "n":
+                    value = node.findtext("{*}v")
+                    if value:
+                        check(len(value)<=64, "Слишком длинное число XLSX")
+                        result[node.get("r")] = ExcelNumber(value)
+                node.clear()
+    return result
+
+
+def parse(data, ext, index=0, names=False, encoding="utf-8-sig"):
+    check(0 < len(data) <= LIMIT, "Нужен непустой файл до 6 МиБ")
+    try:
+        if ext == ".xlsx":
+            check(len(data)<=2*1024**2, "Слишком большой XLSX (2 МиБ)")
+            check(index>=0,"Проверьте номер листа")
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                check(len(archive.infolist()) <= 200 and
+                      sum(i.file_size for i in archive.infolist()) <= 12*1024**2,
+                      "Слишком большой архив")
+                check(all(i.compress_type in (0,8) and i.file_size<=max(1024,i.compress_size*200)
+                          and not i.filename.startswith("xl/externalLinks/") for i in archive.infolist()),
+                      "Проверьте сжатие и внешние ссылки XLSX")
+            book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, keep_links=False)
+            try:
+                if names:
+                    return [w.title for w in book.worksheets]
+                sheet = book.worksheets[index]
+                raw = exact_numbers(book,sheet)
+                def cell(c):
+                    if c.value is None:
+                        return ""
+                    if c.data_type=="n":
+                        return raw[c.coordinate]
+                    if isinstance(c.value,datetime) and c.value.time()==datetime.min.time():
+                        return c.value.date().isoformat()
+                    return str(c.value)
+                sheet.reset_dimensions()
+                def values():
+                    for row in sheet.rows:
+                        check(all(c.data_type not in ("f", "e") for c in row),
+                              "Формулы и ошибки Excel недопустимы")
+                        yield [cell(c) for c in row]
+                return validate(values(), True)
+            finally:
+                book.close()
+        check(ext == ".csv", "Только CSV или XLSX")
+        if names:
+            return ["CSV"]
+        check(encoding in ("utf-8-sig","cp1251"),"Выберите UTF-8 или Windows-1251")
+        s = data.decode(encoding).rstrip("\r\n")
+        separators=[c for c in ",;\t" if c in io.StringIO(s).readline(8192)]
+        check(len(separators)<=1,"Проверьте разделители заголовка CSV")
+        delimiter=separators[0] if separators else ","
+        return validate(csv.reader(io.StringIO(s, newline=""), delimiter=delimiter, strict=True))
+    except InputError:
+        raise
+    except UnicodeDecodeError as exc:
+        raise InputError(f"Ошибка {encoding}, байт {exc.start}. Выберите UTF-8 или Windows-1251.") from None
+    except Exception as exc:
+        raise InputError("Ошибка структуры CSV или XLSX") from exc
+
+
+def validate(rows, excel=False):
+    h = [x.strip() for x in next(rows)]
+    check(0 < len(h) <= 64 and all(h) and len(set(h)) == len(h)
+          and all(len(x)<=100 and "," not in x and "\0" not in x for x in h),
+          "Проверьте заголовки (уникальные, без запятых, до 64 полей)")
+    result = []
+    for row in rows:
+        if excel:
+            row += [""] * (len(h)-len(row))
+        check(len(row)==len(h) and len(result)<(15000 if excel else 50000) and (len(result)+1)*len(h)<=(250000 if excel else 400000) and
+              all(len(v)<=1024 and "\0" not in v for v in row),
+              "Проверьте ширину строк, CSV 50 000 строк / 400 000 ячеек, XLSX 15 000 / 250 000 и 1024 символа на поле")
+        result.append(dict(zip(h,row)))
+    return h, result
+
+
+def numeric(s):
+    return bool(re.fullmatch(r"[+-]?(?:0|[1-9][0-9]{0,23})(?:\.[0-9]{1,16})?", s))
+
+

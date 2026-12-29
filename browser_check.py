@@ -24,12 +24,19 @@ with sync_playwright() as p:
     for name,filename,content in [("before","a.xlsx",buf.getvalue()),("after","b.csv",data)]:
         page.locator(f'[name={name}]').set_input_files(dict(name=filename,mimeType="application/octet-stream",buffer=content))
     page.click("#preview")
-    page.locator("select").first.select_option(label="Данные")
+    page.locator("#sheets select").first.select_option(label="Данные")
     page.check('[name=key][value=id]')
     for field,mode in (("fmt0_amount","dot"),("fmt1_amount","comma"),("fmt0_day","iso"),("fmt1_day","dmy")):
         page.locator(f'[name={field}]').select_option(mode)
     page.check('[name=control][value=amount]')
     page.fill('[name=tol_amount]',"0.01")
+    page.fill('[name=sum_amount]',"0,01")
+    page.click("#run")
+    page.locator("#results").wait_for()
+    assert page.is_checked('[name=key][value=id]')
+    assert page.input_value('[name=tol_amount]')=="0.01"
+    page.fill('[name=tol_amount]',"0,01")
+    assert not page.locator("#results").count()
     page.click("#run")
     with page.expect_download() as event:
         page.click("a[download]")
