@@ -17,8 +17,8 @@ jobs:
         with:
           python-version: '3.12'
       - if: runner.os == 'Windows'
-        run: python -m pip install --only-binary=:all: --require-hashes -r windows.lock
+        run: "python -m pip install --only-binary=:all: --require-hashes -r windows.lock"
       - if: runner.os != 'Windows'
-        run: python -m pip install --only-binary=:all: -r requirements.txt
+        run: "python -m pip install --only-binary=:all: -r requirements.txt"
       - run: python -m pip check
       - run: python -m unittest discover -v
