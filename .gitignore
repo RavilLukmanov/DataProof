@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.spannercg/
+*.csv
+*.xlsx
+
+dist/
+
+wheels/
+*.whl
+*.zip
+.env*
+pilot-data/
