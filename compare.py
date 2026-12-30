@@ -34,6 +34,18 @@ class Evidence(list):
     def __init__(self):
         super().__init__()
         self.deltas = []
+        self.matched = 0
+        self.changed_rows = 0
+        self.comparable_fields = 0
+
+
+def complete_key(values):
+    return all(value.strip() and value != NULL for value in values)
+
+
+def validate_keys(keys, ha, hb):
+    check(keys and len(set(keys)) == len(keys) and set(keys) <= set(ha) & set(hb),
+          "Проверьте ключевые поля в обоих файлах")
 
 
 def reference_groups(ra, rb, keys):
@@ -58,8 +70,7 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None, *, groups=r
     check(numeric(tol) and Decimal(tol)>=0, "Укажите неотрицательный допуск через точку")
     ha, ra = a
     hb, rb = b
-    check(keys and len(set(keys))==len(keys) and set(keys)<=set(ha)&set(hb),
-          "Проверьте ключевые поля в обоих файлах")
+    validate_keys(keys, ha, hb)
     out = Evidence()
     size = 0
     def add(kind, key="", field="", old="", new=""):
@@ -70,6 +81,7 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None, *, groups=r
         out.append(row)
     add("Строки", "", "", len(ra),len(rb))
     cols = sorted((set(ha)&set(hb))-set(keys))
+    out.comparable_fields = len(cols)
     def mode(c,side):
         return modes[side].get(c,"text") if modes is not None else "legacy"
     if modes is not None:
@@ -124,13 +136,15 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None, *, groups=r
             out.deltas.append((c,"Σ",v-u))
     for k, left_rows, right_rows in groups(ra, rb, keys):
         label = json.dumps(k,ensure_ascii=False)
-        if max(len(left_rows),len(right_rows))>1 or not all(s.strip() and s!=NULL for s in k):
+        if max(len(left_rows),len(right_rows))>1 or not complete_key(k):
             add("Неоднозначно",label,"№ записей",[i for i,_ in left_rows],[i for i,_ in right_rows])
         elif not left_rows or not right_rows:
             add("Удалено" if left_rows else "Добавлено",label,"",
                 json.dumps(left_rows[0][1],ensure_ascii=False) if left_rows else "",
                 json.dumps(right_rows[0][1],ensure_ascii=False) if right_rows else "")
         else:
+            out.matched += 1
+            changed = False
             for c in cols:
                 x,y = left_rows[0][1][c],right_rows[0][1][c]
                 try:
@@ -140,7 +154,9 @@ def compare(a, b, keys, tol, controls=None, modes=None, totals=None, *, groups=r
                     continue
                 if a1!=b1 and not (mode(c,0)!="text" and numeric(a1) and numeric(b1)
                                    and abs(Decimal(a1)-Decimal(b1))<=limit(c)):
+                    changed = True
                     add("Изменено",label,c,x or "⟨пусто⟩",y or "⟨пусто⟩")
                     if mode(c,0) != "text" and numeric(a1) and numeric(b1):
                         out.deltas.append((c,label,Decimal(b1)-Decimal(a1)))
+            out.changed_rows += int(changed)
     return out

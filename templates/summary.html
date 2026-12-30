@@ -1,0 +1,42 @@
+<article class="brief" lang="ru">
+  <small>DATAPROOF · СВОДКА СВЕРКИ</small>
+  <h2>{{ brief["Итог"] }}</h2>
+  <dl>{% for label, number in brief["Сверка"].items() %}
+    <div><dt>{{ label }}</dt><dd>{{ number }}</dd></div>
+  {% endfor %}</dl>
+  <h3>Проверки сумм</h3>
+  {% if brief["Проверки сумм"].values() | sum %}
+    <p>{% for label, number in brief["Проверки сумм"].items() %}{{ label }} <b>{{ number }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% else %}<p>Не назначены. Совпадение сумм не проверялось.</p>{% endif %}
+  {% set counts = brief["Сверка"] %}
+  {% set sums = brief["Проверки сумм"] %}
+  {% set changed = counts["Изменено ячеек"] %}
+  {% set moved = counts["Добавлено строк"] or counts["Удалено строк"] %}
+  {% set all_pass = sums["Пройдены"] and not sums["Не пройдены"] and not sums["Не проверены"] %}
+  <div class="explanation" role="note" aria-labelledby="why-checks">
+    {% if all_pass and (changed or moved) %}
+      <h3 id="why-checks">Почему проверки сумм прошли, а строки различаются?</h3>
+      <p>Итоги проверенных полей в пределах допуска. Рост в одних строках может компенсировать снижение в других. Изменения в остальных полях на эти суммы не влияют.</p>
+    {% elif sums["Не пройдены"] and not changed %}
+      <h3 id="why-checks">Почему сумма расходится без отмеченных изменений ячеек?</h3>
+      <p>Мелкие отклонения по отдельным ячейкам могут накопиться и превысить допуск для суммы.</p>
+    {% else %}
+      <h3 id="why-checks">Как читать результат</h3>
+    {% endif %}
+    <p>Если в сопоставленной паре различаются несколько ячеек, учитывается каждая из них, а строка — только один раз. Отклонения в пределах допуска ячейки пропускаются.</p>
+    {% if moved %}<p>Добавленные и удалённые строки учитываются отдельно от изменённых.</p>{% endif %}
+    {% if sums.values() | sum %}<p>В суммы входят значения из всех строк, включая дубли и строки без пары.</p>{% endif %}
+  </div>
+  {% if report %}
+  <button type="button" id="jump-evidence" aria-controls="evidence-table">
+    Перейти к таблице{% if kind %} · {{ kind }} · стр. {{ page }}{% endif %}
+  </button>
+  {% endif %}
+  {% if brief["Замечания"] or brief["Предупреждения"] %}
+  <aside>
+    <b>Требует внимания</b>
+    <ul>{% for label, number in brief["Замечания"].items() %}<li>{{ label }} · {{ number }}</li>{% endfor %}
+    {% for note in brief["Предупреждения"] %}<li>{{ note }}</li>{% endfor %}</ul>
+  </aside>
+  {% endif %}
+</article>

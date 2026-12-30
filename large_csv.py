@@ -6,7 +6,7 @@ from itertools import groupby
 from tempfile import TemporaryDirectory
 
 from profiles import projection, reconcile_tables, validate
-from readers import InputError, check, headers
+from readers import InputError, check, headers, separator
 
 MAX_BYTES = 128 * 1024**2
 MAX_LINE = 128 * 1024
@@ -30,14 +30,12 @@ def physical_lines(stream, digest, encoding):
         yield text
 
 
-def records(stream, digest, encoding):
+def records(stream, digest, encoding, sep="auto"):
     # Each physical line is parsed alone. Quoted multiline fields fail closed.
     lines = physical_lines(stream, digest, encoding)
     first = next(lines, "")
     check(bool(first.strip()) and len(first) <= 8192, "Проверьте заголовок CSV")
-    separators = [c for c in ",;\t" if c in first]
-    check(len(separators) <= 1, "Проверьте разделитель CSV")
-    delimiter = separators[0] if separators else ","
+    delimiter = separator(first, sep)
 
     def parse_line(text):
         try:
@@ -99,7 +97,8 @@ class StagedRows:
                 pending.clear()
 
         with path.open("rb") as stream:
-            data = records(stream, digest, profile["encoding"][self.side])
+            data = records(stream, digest, profile["encoding"][self.side],
+                           profile.get("delimiter", ["auto", "auto"])[self.side])
             rename = profile["rename"] if self.side else {}
             keep = projection(next(data), rename, profile, seen)
             names = [target for _, target in keep]

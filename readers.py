@@ -61,7 +61,19 @@ def exact_numbers(book, sheet):
     return result
 
 
-def parse(data, ext, index=0, names=False, encoding="utf-8-sig"):
+SEPARATORS = {"comma": ",", "semicolon": ";", "tab": "\t"}
+
+
+def separator(first, choice):
+    if choice != "auto":
+        check(choice in SEPARATORS, "Неверный разделитель CSV")
+        return SEPARATORS[choice]
+    found = [c for c in SEPARATORS.values() if c in first]
+    check(len(found) <= 1, "Укажите разделитель CSV вручную")
+    return found[0] if found else ","
+
+
+def parse(data, ext, index=0, names=False, encoding="utf-8-sig", sep="auto", info=None):
     check(0 < len(data) <= LIMIT, "Нужен непустой файл до 6 МиБ")
     try:
         if ext == ".xlsx":
@@ -79,6 +91,8 @@ def parse(data, ext, index=0, names=False, encoding="utf-8-sig"):
                 if names:
                     return [w.title for w in book.worksheets]
                 sheet = book.worksheets[index]
+                if info is not None:
+                    info["source"] = "XLSX · лист " + sheet.title
                 raw = exact_numbers(book,sheet)
                 def cell(c):
                     if c.value is None:
@@ -102,9 +116,12 @@ def parse(data, ext, index=0, names=False, encoding="utf-8-sig"):
             return ["CSV"]
         check(encoding in ("utf-8-sig","cp1251"),"Выберите UTF-8 или Windows-1251")
         s = data.decode(encoding).rstrip("\r\n")
-        separators=[c for c in ",;\t" if c in io.StringIO(s).readline(8192)]
-        check(len(separators)<=1,"Проверьте разделители заголовка CSV")
-        delimiter=separators[0] if separators else ","
+        delimiter = separator(io.StringIO(s).readline(8192), sep)
+        if info is not None:
+            label = {",": "запятая", ";": "точка с запятой", "\t": "табуляция"}[delimiter]
+            codec = "Windows-1251" if encoding == "cp1251" else "UTF-8"
+            mode = "авто" if sep == "auto" else "вручную"
+            info["source"] = f"CSV · {codec} · {label} ({mode})"
         return validate(csv.reader(io.StringIO(s, newline=""), delimiter=delimiter, strict=True))
     except InputError:
         raise

@@ -7,13 +7,46 @@ div{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:18
 input{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #bccdd6;border-radius:8px;margin:6px 0}
 button,a{display:inline-block;background:#086958;color:white;border:0;border-radius:8px;padding:12px 20px;font:bold 15px system-ui;cursor:pointer;margin:12px 8px 0 0}
 button+button{background:#e2f4f0;color:#086958}table{width:100%;text-align:left;border-collapse:collapse;table-layout:fixed}td,th{padding:9px;border-bottom:1px solid #ddd;overflow-wrap:anywhere;white-space:pre-wrap}small{color:#086958}strong{color:#a53615}
-select{max-width:100%} article{overflow:auto} article table{min-width:730px}</style>
+select{max-width:100%} article{overflow:auto} article table{min-width:730px}{% include "brief.css" %}
+.private-export {margin:24px 0;padding:16px;border:1px solid #d49f83;border-radius:10px}
+.private-export a {background:white;color:#943818;border:1px solid currentColor}
+.private-export summary {cursor:pointer;color:#943818;font-weight:600}
+#quality {background:#f0f6f7;border-radius:12px;padding:14px;margin:12px 0}
+#quality h3,#quality p {margin:4px 0 8px}
+#quality table {min-width:0;font-size:14px}
+#quality th:first-child {width:45%}
+#quality td,#quality th {padding:6px;text-align:right;white-space:normal}
+#quality th:first-child {text-align:left}
+#quality td {font-variant-numeric:tabular-nums}
+#quality aside {color:#814000;margin:8px 0}
+#results :focus-visible,#evidence-title:focus {outline:3px solid #1857ae;outline-offset:3px}
+#evidence-title,#jump-evidence {scroll-margin-block:16px}
+#results .brief {padding:6px}
+#next-steps {padding:12px 18px;border:1px solid #bfd4dc;border-radius:12px;margin:12px 0}
+#next-steps h3,#next-steps ul {margin:4px 0}
+#next-steps ul {padding-left:1.2em}
+#next-steps li {margin:7px 0}
+#next-steps a {display:inline;color:#075e56;background:transparent;padding:0;margin:0;font:inherit;font-weight:600;text-decoration:underline}
+</style>
 <small>DATAPROOF　 /　 ЛОКАЛЬНАЯ ПРОВЕРКА</small>
 <h1>Сверка выгрузок</h1>
 CSV UTF-8 / Windows-1251 или XLSX · Выбор листов · CSV 6 МиБ / 50 000 строк · XLSX 2 МиБ / 15 000 строк
+<details id="sample">
+<summary style="cursor:pointer;margin-top:12px"><b>Первый раз? Скачайте учебный пример</b></summary>
+<p>Все данные вымышлены. Для быстрого просмотра нажмите «Запустить демо» ниже. Это заменит текущую сверку.</p>
+<a download href="/sample/before.csv">До · CSV</a>
+<a download href="/sample/after.csv">После · CSV</a>
+<a download href="/sample/demo.json">Настройки · JSON</a>
+<ol>
+<li>Выберите before.csv и after.csv в полях «До» и «После». Нажмите «Предпросмотр».</li>
+<li>Откройте «Загрузить профиль JSON или вставить текст», выберите demo.json и нажмите «Сравнить».</li>
+<li>Проверьте итог по ключу id + region. Из 5 строк до и 4 после сопоставлены 2 пары. Одна строка добавлена и одна удалена. Группа 2,A неоднозначна.</li>
+</ol>
+<p><b>Почему сумма прошла проверку?</b> Итог изменился с 140,00 до 140,01 при допуске 0,01. В строке 1,B при этом изменились две ячейки: сумма с 20,00 до 22,00 и код с \N (NULL) на X. Новое поле и повтор ключа требуют проверки.</p>
+</details>
 <form method="post" enctype="multipart/form-data"><div>
-<label>До<input type=file name=before accept=".csv,.xlsx" required><select name="enc0"><option value="utf-8-sig">UTF-8 / BOM</option><option value="cp1251">Windows-1251</option></select></label>
-<label>После<input type=file name=after accept=".csv,.xlsx" required><select name="enc1"><option value="utf-8-sig">UTF-8 / BOM</option><option value="cp1251">Windows-1251</option></select></label>
+<section><label>До<input type=file name=before accept=".csv,.xlsx" required></label><label>Кодировка CSV (до)<select name="enc0"><option value="utf-8-sig">UTF-8 / BOM</option><option value="cp1251">Windows-1251</option></select></label><label>Разделитель CSV (до)<select name="sep0"><option value="auto">Авто</option><option value="semicolon">Точка с запятой</option><option value="comma">Запятая</option><option value="tab">Табуляция</option></select></label></section>
+<section><label>После<input type=file name=after accept=".csv,.xlsx" required></label><label>Кодировка CSV (после)<select name="enc1"><option value="utf-8-sig">UTF-8 / BOM</option><option value="cp1251">Windows-1251</option></select></label><label>Разделитель CSV (после)<select name="sep1"><option value="auto">Авто</option><option value="semicolon">Точка с запятой</option><option value="comma">Запятая</option><option value="tab">Табуляция</option></select></label></section>
 </div>
 <button type=button id=preview>Предпросмотр</button><button name=demo formnovalidate>Запустить демо</button>
 <p id=message role=status></p>
@@ -21,27 +54,49 @@ CSV UTF-8 / Windows-1251 или XLSX · Выбор листов · CSV 6 МиБ 
 <article hidden>
 <h3>Общие поля</h3>
 Ключ составляется из отмеченных полей. Контроль включает сумму и допуск для ячеек. Текст сравнивается буквально. Даты и числа задайте с обеих сторон. Ключи всегда текстовые. \N означает NULL. Допуски отдельно для ячеек и итогов. Точка или запятая без группировки. Числовые дроби XLSX округляются до 15 значащих цифр.
-<table><thead><tr><th>Поле<th>До<th>После<th>Ключ<th>Контроль Σ<th>Ячейка ±<th>Сумма ±</tr></thead><tbody id=fields></tbody></table>
-<details><summary>Профиль JSON из ZIP</summary>
-<label>Вставьте profile.json. Он заменит все настройки выше, включая листы и кодировки.
+<p>«Исключить» убирает поле из сверки и отключает его контроль. Сверка будет отмечена как неполная.</p>
+<p id="profile-note" role="status" hidden>Применяется JSON-профиль. Ручные настройки, включая исключения, листы, кодировки и разделители, не действуют. Очистите текст профиля, чтобы вернуться к ним.</p>
+<fieldset id="manual" style="border:0;padding:0;margin:0">
+<table><thead><tr><th>Поле<th>До<th>После<th>Ключ<th>Исключить<th>Контроль Σ<th>Ячейка ±<th>Сумма ±</tr></thead><tbody id=fields></tbody></table></fieldset>
+<details><summary>Загрузить профиль JSON или вставить текст</summary>
+<label>Локальный профиль · UTF-8, до 64 КиБ<input type="file" id="profile-file" accept=".json,application/json"></label>
+<p id="profile-status" role="status"></p>
+<label>Профиль содержит названия полей и настройки. Он заменит ручной выбор, включая листы, кодировки и разделители.
 <textarea name="profile" maxlength="65536" rows="5"></textarea></label></details>
+<aside id="quality" aria-live="polite" aria-atomic="true">Выберите ключ для проверки всех записей.</aside>
 <button id=run>Сравнить</button></article></form>
 <button type=button id=clear>Очистить отчёт и файлы</button>
 <small>Очищает память приложения. Исходные файлы и скачанные копии остаются на диске.</small>
 <script defer src="/static/preview.js"></script>
 {% if error %}<strong>{{error}}</strong>{% endif %}
-{% if report %}<section id="results" data-access="{{report}}"><h2>Результаты · {{count}}</h2>
-<h3>Строки до и после　{{source[3]}} → {{source[4]}}</h3>
-<p>Изменено ячеек <b>{{summary['Изменено']}}</b> · Добавлено строк <b>{{summary['Добавлено']}}</b> · Удалено строк <b>{{summary['Удалено']}}</b> · Неоднозначных ключей <b>{{summary['Неоднозначно']}}</b></p>
-<p>Изменения ячеек считаются только в однозначно совпавших строках. Суммы включают все строки. Неоднозначные ключи исключены из построчной сверки. Для них указаны номера записей с учётом заголовка.</p>
-<a download="dataproof.zip" href="/audit?zip=1">Скачать полный аудит · ZIP / CSV</a>
-<p>Доступен до следующей успешной сверки, очистки или остановки. На экране длинные значения сокращены до 300 символов.</p>
+{% if report %}<section id="results" data-access="{{report}}">
+{% include "summary.html" %}
+{% if brief["Замечания"] or brief["Предупреждения"] %}
+  {% include "next_steps.html" %}
+{% endif %}
+<h3>Для коллег · только сводка</h3>
+<p>Без исходных значений, имён и сумм. Перед отправкой проверьте, можно ли раскрывать количество записей.</p>
+<a download="dataproof-summary.html" href="/audit?share=html">Скачать HTML</a>
+<a download="dataproof-summary.json" href="/audit?share=json">Скачать JSON</a>
+<hr>
+<h3>Для повторной сверки</h3>
+<p>Профиль содержит названия полей и настройки последней сверки. Не отправляйте его вместо сводки.</p>
+{% if can_export %}<a download="dataproof-profile.json" href="/audit?profile=1">Скачать профиль JSON</a>
+{% else %}<p>Профиль недоступен из-за ограничений имён полей или размера.</p>{% endif %}
+<details class="private-export">
+<summary>Подробный аудит · содержит исходные данные</summary>
+<p>ZIP содержит исходные значения, ключи, названия полей и хеши файлов. Архив не зашифрован. Не пересылайте его вместо сводки.</p>
+<a download="dataproof.zip" href="/audit?zip=1">Скачать подробный ZIP</a>
+</details>
+<h2>Результаты · {{count}}</h2>
+<p>Подробности доступны до новой сверки, очистки или остановки. Длинные значения сокращены до 300 символов. Для неоднозначных групп указаны номера записей с учётом заголовка.</p>
 <form action="/audit#results"><label>Проверка <select name=kind><option value="">Все</option>
 {% for k,v in summary.items() %}<option value="{{k}}" {% if kind==k %}selected{% endif %}>{{k}} · {{v}}</option>{% endfor %}
 </select></label> <button>Показать</button></form>
-<p>Записей · {{matched}}　Страница {{page}} из {{pages}}</p>
+<h3 id="evidence-title" tabindex="-1">{{ kind or "Все проверки" }} · Записей {{ matched }} · Страница {{ page }} из {{ pages }}</h3>
+<button type="button" id="back-explanation" aria-controls="why-checks">К пояснению</button>
 {% for n,label in [(page-1,'Назад'),(page+1,'Далее')] %}{% if 1<=n<=pages %}
 <a href="{{url_for('audit',kind=kind,page=n)}}#results">{{label}}</a>{% endif %}{% endfor %}
-<table><tr><th>Проверка<th>Ключ<th>Поле<th>До<th>После</tr>
+<table id="evidence-table" aria-labelledby="evidence-title"><tr><th scope="col">Проверка<th scope="col">Ключ<th scope="col">Поле<th scope="col">До<th scope="col">После</tr>
 {% for row in rows %}<tr>{% for v in row %}<td>{{v}}</td>{% endfor %}</tr>{% endfor %}</table></section>{% endif %}
 </html>

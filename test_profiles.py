@@ -19,6 +19,15 @@ class Profiles(unittest.TestCase):
         self.files = [(b"id;amount;day;note\n1;10,00;01.01.2024;old", ".csv"),
                       (b"id;price;day;note\n1;8,50;01.01.2024;new", ".csv")]
 
+    def test_delimiter(self):
+        expected = reconcile(self.files, self.profile)
+        self.profile["delimiter"] = ["semicolon", "auto"]
+        self.assertEqual(reconcile(self.files, load_profile(json.dumps(self.profile).encode())), expected)
+        for invalid in (["comma"], [{}, "auto"], ["auto", "|"], None):
+            self.profile["delimiter"] = invalid
+            with self.assertRaises(InputError):
+                load_profile(json.dumps(self.profile).encode())
+
     def test_roundtrip(self):
         rows = reconcile(self.files,self.profile)
         raw = audit_zip(self.files,self.profile,rows)

@@ -4,7 +4,7 @@ import re
 
 from compare import compare, tolerance
 from formats import DATES, NUMBERS
-from readers import InputError, check, parse
+from readers import InputError, SEPARATORS, check, parse
 
 
 def unique(pairs):
@@ -25,7 +25,7 @@ def load_profile(data):
 
 def validate(p):
     schema = {"version", "keys", "formats", "cell", "sum", "ignore", "rename", "encoding", "sheet"}
-    check(type(p) is dict and set(p) == schema and type(p["version"]) is int and p["version"] == 1,
+    check(type(p) is dict and set(p) in (schema, schema | {'delimiter'}) and type(p["version"]) is int and p["version"] == 1,
           "Нужен профиль версии 1 без дополнительных полей")
     for k in ("keys", "ignore", "formats", "cell", "sum", "rename"):
         expected = list if k in ("keys", "ignore") else dict
@@ -49,23 +49,37 @@ def validate(p):
             tolerance(p[k][name])
     check(type(p["encoding"]) is list and len(p["encoding"]) == 2 and
           all(e in ("utf-8-sig","cp1251") for e in p["encoding"]), "Неверная кодировка")
+    choices = p.get("delimiter", ["auto", "auto"])
+    check(type(choices) is list and len(choices) == 2 and
+          all(isinstance(s, str) and (s == "auto" or s in SEPARATORS) for s in choices),
+          "Неверный разделитель CSV")
     check(type(p["sheet"]) is list and len(p["sheet"]) == 2 and
           all(type(i) is int and 0 <= i < 200 for i in p["sheet"]), "Неверный номер листа")
 
 
-def reconcile(files, p):
+def prepare_tables(files, p):
     validate(p)
     tables = []
     seen = set()
     for i,(data,ext) in enumerate(files):
         check(ext == ".xlsx" or p["sheet"][i] == 0, "У CSV нет листов")
-        headers, rows = parse(data, ext, p["sheet"][i], encoding=p["encoding"][i])
+        headers, rows = parse(data, ext, p["sheet"][i], encoding=p["encoding"][i],
+                              sep=p.get("delimiter", ["auto", "auto"])[i])
         rename = p["rename"] if i else {}
-        keep = projection(headers, rename, p, seen)
-        if rename or p["ignore"]:
-            rows = [{d:r[c] for c,d in keep} for r in rows]
-        tables.append(([d for _,d in keep],rows))
-    return reconcile_tables(tables, p, seen)
+        tables.append(project_table(headers, rows, rename, p, seen))
+    validate_projection(tables, p, seen)
+    return tables
+
+
+def project_table(headers, rows, rename, p, seen):
+    keep = projection(headers, rename, p, seen)
+    if rename or p["ignore"]:
+        rows = [{d:r[c] for c,d in keep} for r in rows]
+    return [d for _,d in keep], rows
+
+
+def reconcile(files, p):
+    return compare_projected(prepare_tables(files, p), p)
 
 
 def projection(headers, rename, p, seen):
@@ -77,8 +91,16 @@ def projection(headers, rename, p, seen):
     return keep
 
 
-def reconcile_tables(tables, p, seen, **options):
+def validate_projection(tables, p, seen):
     check(set(p["ignore"]) <= seen, "Неизвестное исключение")
     check(set(p["formats"]) <= set(tables[0][0]) & set(tables[1][0]), "Поле профиля отсутствует")
+
+
+def reconcile_tables(tables, p, seen, **options):
+    validate_projection(tables, p, seen)
+    return compare_projected(tables, p, **options)
+
+
+def compare_projected(tables, p, **options):
     modes = [{k:v[i] for k,v in p["formats"].items()} for i in range(2)]
     return compare(*tables,p["keys"],"0",p["cell"],modes,p["sum"], **options)
