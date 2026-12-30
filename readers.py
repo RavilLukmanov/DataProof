@@ -8,6 +8,8 @@ from defusedxml.ElementTree import iterparse
 import openpyxl
 
 LIMIT = 6 * 1024**2
+# 15 significant digits at exponent -16 can require 30 fractional digits.
+FRACTION_DIGITS = 30
 
 
 class InputError(ValueError):
@@ -20,10 +22,12 @@ class ExcelNumber(str):
         check(re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]{1,3})?", raw),
               "Некорректное число XLSX")
         number = Decimal(raw)
-        check(-16 <= number.adjusted() <= 23, "Число XLSX вне диапазона 1e-16…<1e24")
+        check(number.is_zero() or -16 <= number.adjusted() <= 23, "Число XLSX вне диапазона 1e-16…<1e24")
         return super().__new__(cls, raw)
 
     def measure(self):
+        if Decimal(self).is_zero():
+            return "0"
         with localcontext() as ctx:
             ctx.prec = 15
             number = Decimal(self)
@@ -153,4 +157,4 @@ def validate(rows, excel=False):
 
 
 def numeric(s):
-    return bool(re.fullmatch(r"[+-]?(?:0|[1-9][0-9]{0,23})(?:\.[0-9]{1,16})?", s))
+    return bool(re.fullmatch(rf"[+-]?(?:0|[1-9][0-9]{{0,23}})(?:\.[0-9]{{1,{FRACTION_DIGITS}}})?", s))

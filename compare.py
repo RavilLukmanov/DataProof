@@ -4,11 +4,11 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal, getcontext
 from formats import NULL, NUMBERS, DATES, convert
-from readers import check, numeric
+from readers import FRACTION_DIGITS, check, numeric
 
 
 def tolerance(value):
-    check(isinstance(value,str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,23})(?:[.,][0-9]{1,16})?",value),
+    check(isinstance(value,str) and re.fullmatch(rf"(?:0|[1-9][0-9]{{0,23}})(?:[.,][0-9]{{1,{FRACTION_DIGITS}}})?",value),
           "Допуск: неотрицательное число без группировки")
     check(not re.fullmatch(r"[1-9][0-9]{0,2},[0-9]{3}",value),
           "Неоднозначная запятая. Используйте точку для дробной части")
@@ -60,7 +60,8 @@ def reference_groups(ra, rb, keys):
 
 
 def compare(a, b, keys, tol, controls=None, modes=None, totals=None, *, groups=reference_groups):
-    getcontext().prec = 50
+    # 24 integer + up to 7 aggregate digits + 30 fractional digits.
+    getcontext().prec = 64
     tol = tolerance(tol)
     if controls is not None:
         controls = {k:tolerance(v) for k,v in controls.items()}

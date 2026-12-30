@@ -31,7 +31,8 @@ def validate(p):
         expected = list if k in ("keys", "ignore") else dict
         check(type(p[k]) is expected and len(p[k]) <= 64, "Неверное поле профиля")
     for name in [*p["keys"], *p["ignore"], *p["formats"], *p["rename"], *p["rename"].values()]:
-        check(isinstance(name, str) and re.fullmatch(r"[\w ()%№.+-]{1,100}", name)
+        check(isinstance(name, str) and re.fullmatch(r"[\w ()%№.$&:+-]{1,100}", name)
+              and not re.match(r"[A-Za-z]:", name)
               and name.strip() == name and name not in (".", ".."), "Недопустимое имя колонки")
     for k in ("keys", "ignore"):
         check(len(set(p[k])) == len(p[k]), "Повтор колонки")

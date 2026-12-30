@@ -1,4 +1,4 @@
-from readers import ExcelNumber
+from readers import ExcelNumber, FRACTION_DIGITS
 import re
 from datetime import date
 
@@ -27,7 +27,7 @@ def convert(value, mode):
     whole=r"[0-9]{1,24}"
     if group:
         whole+=r"|[0-9]{1,3}(?:"+re.escape(group)+r"[0-9]{3}){1,7}"
-    if not re.fullmatch(r"[+-]?(?:"+whole+")(?:"+re.escape(decimal)+r"[0-9]{1,16})?",value):
+    if not re.fullmatch(r"[+-]?(?:"+whole+")(?:"+re.escape(decimal)+rf"[0-9]{{1,{FRACTION_DIGITS}}})?",value):
         raise ValueError
     plain=value.replace(group,"") if group else value
     sign="-" if plain.startswith("-") else ""

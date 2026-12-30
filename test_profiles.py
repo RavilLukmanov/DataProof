@@ -40,8 +40,21 @@ class Profiles(unittest.TestCase):
         self.assertEqual(restored,self.profile)
         self.assertEqual(raw,audit_zip(self.files,restored,reconcile(self.files,restored)))
 
+    def test_currency_and_label_headers(self):
+        p = self.profile | {"keys": ["Account ($)"], "formats": {"Amount & tax": ["dot", "dot"]},
+                            "cell": {"Amount & tax": "0"}, "sum": {"Amount & tax": "0"},
+                            "ignore": ["Note: $"], "rename": {"Total ($)": "Amount & tax"}}
+        files = [(b"Account ($),Amount & tax,Note: $\n1,2,old", ".csv"),
+                 (b"Account ($),Total ($),Note: $\n1,3,new", ".csv")]
+        rows = reconcile(files, load_profile(json.dumps(p)))
+        self.assertIn("Изменено", [r[0] for r in rows])
+        with ZipFile(io.BytesIO(audit_zip(files, p, rows))) as archive:
+            restored = load_profile(archive.read("profile.json"))
+        self.assertEqual(restored, p)
+        self.assertEqual(reconcile(files, restored), rows)
+
     def test_untrusted_profiles(self):
-        for patch in [{"version":True},{"keys":["../path"]},{"keys":[{}]},
+        for patch in [{"version":True},{"keys":["../path"]},{"keys":["C:private.csv"]},{"keys":[{}]},
                       {"secret":"bad"},{"encoding":["utf-7","cp1251"]},
                       {"cell":{"amount":"NaN"}},{"formats":{"amount":["dot","dmy"]}},
                       {"rename":{"price":"id","cost":"id"}}]:

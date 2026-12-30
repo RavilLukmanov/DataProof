@@ -73,6 +73,26 @@ class ManualExclusions(unittest.TestCase):
         self.client.post("/clear",base_url=self.url,headers=self.headers)
         self.assertEqual(self.export("profile=1").status_code,410)
 
+    def test_currency_header_profile_download(self):
+        def submit(profile=None):
+            data = {"key": "Account ($)", "0": "0", "1": "0", "control": "Amount ($)",
+                    "tol_Amount ($)": "0", "ignore": "Note: &"}
+            if profile:
+                data["profile"] = json.dumps(profile)
+            for field in ("before", "after"):
+                data[field] = (io.BytesIO(b"Account ($),Amount ($),Note: &\n1,5,secret\n"), "test.csv")
+            result = self.client.post("/", base_url=self.url, headers=self.headers, data=data)
+            self.assertEqual(result.status_code, 200)
+            self.headers["X-DataProof"] = next(iter(latest))
+        submit()
+        downloaded = self.export("profile=1")
+        self.assertEqual(downloaded.status_code, 200)
+        self.assertEqual(downloaded.json["keys"], ["Account ($)"])
+        self.assertNotIn("secret", downloaded.text)
+        summary = self.export("share=json").data
+        submit(downloaded.json)
+        self.assertEqual(self.export("share=json").data, summary)
+
     def test_profile_unavailable_for_nonportable_fields(self):
         data = {"key":"id","0":"0","1":"0"}
         for field in ("before","after"):

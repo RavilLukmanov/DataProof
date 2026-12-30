@@ -53,6 +53,17 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(audit_zip(files, self.profile, expected),
                          audit_zip(None, self.profile, actual, hashes=hashes))
 
+    def test_scalar_batch_boundaries(self):
+        self.profile.update(ignore=[], formats={"amount": ["dot", "dot"]})
+        for i, path in enumerate(self.paths):
+            tiny = "0.000000000000000123456789012345"
+            rows = ["id;amount;note", ';0;"a;""b"""', r"\N;0;\n",
+                    "😸;-" + tiny + ";=1+2"]
+            rows.extend(f"{n};0;NULL" for n in range(2044))
+            rows.extend(["x;1;a", "x;2;b", "y;" + (tiny if i else "0") + ";c", ";3;d"])
+            path.write_text("\n".join(rows), encoding="utf-8")
+        self.assert_parity()
+
     def test_mixed(self):
         self.profile.update(keys=["id","branch"], rename={"new":"amount"},
                             encoding=["cp1251","utf-8-sig"])

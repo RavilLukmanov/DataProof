@@ -90,9 +90,15 @@ class StagedRows:
 
         def flush():
             if pending:
+                # Binding Python lists probes optional pandas for every element.
+                # Hex keys and JSON payloads never contain literal newlines.
+                start = pending[0][0]
                 self.db.execute(
-                    "INSERT INTO entries SELECT ?, unnest(?), unnest(?), unnest(?)",
-                    [self.side, *map(list, zip(*pending))],
+                    "INSERT INTO entries SELECT ?, unnest(range(?, ?)), "
+                    "unnest(string_split(?, chr(10))), unnest(string_split(?, chr(10)))",
+                    [self.side, start, start + len(pending),
+                     "\n".join(key for _, key, _ in pending),
+                     "\n".join(payload for _, _, payload in pending)],
                 )
                 pending.clear()
 
